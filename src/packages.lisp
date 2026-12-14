@@ -17,6 +17,7 @@
                 #:godot-extension-refcounted-p
                 #:godot-extension-variant-kind)
   (:local-nicknames (#:a #:alexandria)
+                    (#:cref #:cffi-c-ref)
                     (#:backtrace #:trivial-backtrace))
   (:export #:enter
 

@@ -176,8 +176,9 @@
   (when (pozzo-started-p)
     (error "Pozzo acts"))
   (with-godot-args (argc argv) args
-    (let ((instance (%libgodot:create-godot-instance argc argv
-                                                     (get-protocallback 'libgodot-init))))
+    (let ((instance (with-foreign-signals-masked ()
+                      (%libgodot:create-godot-instance argc argv
+                                                       (get-protocallback 'libgodot-init)))))
       (if (cffi:null-pointer-p instance)
           (error "Failed to create Godot instance")
           (unwind-protect

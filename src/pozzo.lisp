@@ -90,7 +90,8 @@
       (setf refcounted-tag (%gdext:classdb-get-class-tag refcounted-name)))
 
     (c-with ((result %godot:bool))
-      (%godot:godot-instance+start godot-instance (result &))
+      (with-foreign-signals-masked ()
+        (%godot:godot-instance+start godot-instance (result &)))
       (unless result
         (error "Failed to start Godot instance")))
     (loop for name being the hash-key in *module-registry*

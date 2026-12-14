@@ -12,7 +12,7 @@
                :bordeaux-threads :cl-fad
                :unix-opts :uiop
                :slynk :swank
-               :pz-godot)
+               :pozzo/native :pz-godot)
   :pathname "src/"
   :serial t
   :components ((:file "packages")
@@ -49,3 +49,24 @@
                 :components ((:file "example")))
                (:module "script"
                 :components ((:file "example")))))
+
+
+(asdf:defsystem :pozzo/native
+  :description "Bindings to foreign APIs for Pozzo"
+  :version "1.0.0"
+  :author "Pavel Korolev"
+  :mailto "dev@borodust.org"
+  :license "MIT"
+  :depends-on (:pozzo-native-bindings))
+
+
+(asdf:defsystem :pozzo/native/wrapper
+  :description "Wrapper over foreign APIs for Pozzo"
+  :version "1.0.0"
+  :author "Pavel Korolev"
+  :mailto "dev@borodust.org"
+  :license "MIT"
+  :depends-on (:alexandria :cffi :cffi-c-ref :claw :claw-utils)
+  :pathname "native/"
+  :serial t
+  :components ((:file "src/claw")))

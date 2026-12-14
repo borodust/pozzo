@@ -453,3 +453,40 @@
           :arg-types arg-types
           :arg-values arg-init
           :variant-values variant-init)))
+
+
+;;;
+;;; FOREIGN SIGNAL MASKING
+;;;
+(defmacro with-foreign-signals-masked (() &body body)
+  (a:with-gensyms (oldmask newmask)
+    #+linux
+    `(cref:c-with ((,oldmask %pozzo.native:sigset-t)
+                   (,newmask %pozzo.native:sigset-t))
+       (%pozzo.native:sigemptyset (,newmask &))
+
+       ,@(loop for sig in '(%pozzo.native:+sighup+
+                            %pozzo.native:+sigint+
+                            %pozzo.native:+sigquit+
+                            %pozzo.native:+sigalrm+
+                            %pozzo.native:+sigterm+
+                            %pozzo.native:+sigchld+
+                            %pozzo.native:+sigtstp+
+                            %pozzo.native:+sigurg+
+                            %pozzo.native:+sigxcpu+
+                            %pozzo.native:+sigxfsz+
+                            %pozzo.native:+sigvtalrm+
+                            %pozzo.native:+sigprof+
+                            %pozzo.native:+sigwinch+
+                            %pozzo.native:+sigio+)
+               collect `(%pozzo.native:sigaddset (,newmask &) ,sig))
+       (unless (zerop (%pozzo.native:pthread-sigmask %pozzo.native:+sig-setmask+ (,newmask &) (,oldmask &)))
+         (error "Failed to mask foreign signals"))
+       (unwind-protect
+            (progn ,@body)
+         (unless (zerop (%pozzo.native:pthread-sigmask %pozzo.native:+sig-setmask+
+                                                       (,oldmask &)
+                                                       (cffi:null-pointer)))
+           (error "Failed to restore foreign signals old mask"))))
+    #-linux
+    `(progn ,@body)))
