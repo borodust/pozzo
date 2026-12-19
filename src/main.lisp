@@ -1,12 +1,9 @@
 (cl:in-package #:pozzo)
 
 
-(cffi:define-foreign-library (godot
-                              :search-path (append
-                                            (a:when-let ((search-path (uiop:getenv "POZZO_LIBGODOT")))
-                                              (list search-path))
-                                            (list
-                                             (asdf:system-relative-pathname :pozzo "bin/"))))
+(cffi:define-foreign-library
+    (godot :search-path (list
+                         (asdf:system-relative-pathname :pozzo "bin/")))
   (:linux "libgodot.so"))
 
 
@@ -282,15 +279,17 @@
         (asdf:load-system system :verbose t))
       (flet ((%main ()
                (shout-errors
-                 (cffi:load-foreign-library 'godot)
-                 (float-features:with-float-traps-masked t
-                   (unwind-protect
-                        (with-repl-server (:type (getf pozzo-args :repl-server))
-                          (apply #'run-main (list* :user-arguments user-args
-                                                   :godot-arguments godot-args
-                                                   (append args pozzo-args))))
-                     (cffi:close-foreign-library 'godot)
-                     (warn "Pozzo exited. To reenter you have to restart the lisp image"))))))
+                 (let* ((libgodot-desc (or (uiop:getenv "POZZO_LIBGODOT") 'godot))
+                        (libgodot (cffi:load-foreign-library libgodot-desc)))
+
+                   (float-features:with-float-traps-masked t
+                     (unwind-protect
+                          (with-repl-server (:type (getf pozzo-args :repl-server))
+                            (apply #'run-main (list* :user-arguments user-args
+                                                     :godot-arguments godot-args
+                                                     (append args pozzo-args))))
+                       (cffi:close-foreign-library libgodot)
+                       (warn "Pozzo exited. To reenter you have to restart the lisp image")))))))
         (trivial-main-thread:call-in-main-thread #'%main
                                                  :blocking (or blocking
                                                                (getf pozzo-args :wait))))))
