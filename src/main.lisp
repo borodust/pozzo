@@ -1,5 +1,6 @@
 (cl:in-package #:pozzo)
 
+(declaim (special *exit-code*))
 
 (cffi:define-foreign-library
     (godot :search-path (list
@@ -176,12 +177,15 @@
     (let ((instance (with-foreign-signals-masked ()
                       (%libgodot:create-godot-instance argc argv
                                                        (get-protocallback 'libgodot-init)))))
-      (if (cffi:null-pointer-p instance)
-          (error "Failed to create Godot instance")
-          (unwind-protect
-               (run-with-godot instance)
-            (stop-pozzo)
-            (%libgodot:destroy-godot-instance instance))))))
+
+      (unwind-protect
+           (if (cffi:null-pointer-p instance)
+               (error "Failed to create Godot instance")
+               (unwind-protect
+                    (run-with-godot instance)
+                 (stop-pozzo)
+                 (%libgodot:destroy-godot-instance instance)))
+        (setf *exit-code* (%libgodot:godot-exit-code))))))
 
 
 (defun get-pid ()
@@ -266,7 +270,7 @@
 
 
 (defun enter (&rest args
-              &key path editor main (blocking nil) dump-api headless
+              &key path editor main (blocking nil) dump-api headless on-exit
               &allow-other-keys)
   (declare (ignore path editor main dump-api headless))
   (when (enteredp *pozzo*)
@@ -279,17 +283,19 @@
         (asdf:load-system system :verbose t))
       (flet ((%main ()
                (shout-errors
-                 (let* ((libgodot-desc (or (uiop:getenv "POZZO_LIBGODOT") 'godot))
-                        (libgodot (cffi:load-foreign-library libgodot-desc)))
-
-                   (float-features:with-float-traps-masked t
+                 (float-features:with-float-traps-masked t
+                   (let* ((libgodot-desc (or (uiop:getenv "POZZO_LIBGODOT") 'godot))
+                          (libgodot (cffi:load-foreign-library libgodot-desc))
+                          (*exit-code* 0))
                      (unwind-protect
                           (with-repl-server (:type (getf pozzo-args :repl-server))
                             (apply #'run-main (list* :user-arguments user-args
                                                      :godot-arguments godot-args
                                                      (append args pozzo-args))))
                        (cffi:close-foreign-library libgodot)
-                       (warn "Pozzo exited. To reenter you have to restart the lisp image")))))))
+                       (warn "Pozzo exited. To reenter you have to restart the lisp image")
+                       (when on-exit
+                         (funcall on-exit *exit-code*))))))))
         (trivial-main-thread:call-in-main-thread #'%main
                                                  :blocking (or blocking
                                                                (getf pozzo-args :wait))))))
