@@ -179,12 +179,18 @@
                                                        (get-protocallback 'libgodot-init)))))
 
       (unwind-protect
-           (if (cffi:null-pointer-p instance)
-               (error "Failed to create Godot instance")
-               (unwind-protect
-                    (run-with-godot instance)
-                 (stop-pozzo)
-                 (%libgodot:destroy-godot-instance instance)))
+           (cond
+             ((and (cffi:null-pointer-p instance)
+                   (zerop (%libgodot:godot-exit-code)))
+              ;; Godot runs headless subprocesses of itself to perform checks
+              (warn "Godot exited successfully without instance"))
+             ((cffi:null-pointer-p instance)
+              (error "Failed to create Godot instance"))
+             (t
+              (unwind-protect
+                   (run-with-godot instance)
+                (stop-pozzo)
+                (%libgodot:destroy-godot-instance instance))))
         (setf *exit-code* (%libgodot:godot-exit-code))))))
 
 
