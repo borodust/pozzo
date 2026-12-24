@@ -58,6 +58,7 @@
 
 (defun run-with-godot-args (body args)
   (destructuring-bind (&key ((:path project-path))
+                         executable
                          ((:main main-loop-class))
                          rendering-method
                          editor
@@ -103,7 +104,9 @@
                                godot-arg-path))
              (main-loop (or (and main-loop-class (get-class-bind-name main-loop-class))
                             godot-arg-main))
-             (exec-path (or (and project-path
+             (exec-path (or (and executable
+                                 (namestring executable))
+                            (and project-path
                                  (namestring
                                   (fad:merge-pathnames-as-file (fad:pathname-as-directory project-path)
                                                                ".pozzo/pozzo.sh")))
@@ -276,9 +279,9 @@
 
 
 (defun enter (&rest args
-              &key path editor main (blocking nil) dump-api headless on-exit
+              &key path editor main (blocking nil) dump-api headless on-exit executable
               &allow-other-keys)
-  (declare (ignore path editor main dump-api headless))
+  (declare (ignore path editor main dump-api headless executable))
   (when (enteredp *pozzo*)
     (error "Pozzo has entered. Restart the image"))
   (notice-enter *pozzo*)
