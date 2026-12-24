@@ -2,6 +2,10 @@
 
 (declaim (special *exit-code*))
 
+
+(defvar *repl-client-port* 9000)
+
+
 (cffi:define-foreign-library
     (godot :search-path (list
                          (asdf:system-relative-pathname :pozzo "bin/")))
@@ -215,7 +219,7 @@
 (defmacro with-repl-client-stream ((stream-var) &body body)
   (a:with-gensyms (sock)
     `(handler-case
-         (usocket:with-client-socket (,sock ,stream-var #(127 0 0 1) 9000
+         (usocket:with-client-socket (,sock ,stream-var #(127 0 0 1) *repl-client-port*
                                             :timeout 3)
            (let ((*print-case* :downcase))
              ,@body
@@ -240,10 +244,11 @@
            stream)))
 
 
-(defmacro with-repl-server ((&key type) &body body)
+(defmacro with-repl-server ((&key type client-port) &body body)
   (a:with-gensyms (port)
     (a:once-only (type)
-      `(let ((,port (ecase ,type
+      `(let ((*repl-client-port* ,(or client-port 9000))
+             (,port (ecase ,type
                       (:swank (swank:create-server :port 0 :dont-close t))
                       (:slynk (slynk:create-server :port 0 :dont-close t))
                       (:none nil))))
@@ -295,9 +300,15 @@
                  (float-features:with-float-traps-masked t
                    (let* ((libgodot-desc (or (uiop:getenv "POZZO_LIBGODOT") 'godot))
                           (libgodot (cffi:load-foreign-library libgodot-desc))
-                          (*exit-code* 0))
+                          (*exit-code* 0)
+                          (repl-client-port (getf pozzo-args :repl-client-port
+                                                  (or (when-let (port
+                                                                 (uiop:getenv "POZZO_REPL_CLIENT_PORT"))
+                                                        (parse-integer port))
+                                                      *repl-client-port*))))
                      (unwind-protect
-                          (with-repl-server (:type (getf pozzo-args :repl-server))
+                          (with-repl-server (:type (getf pozzo-args :repl-server)
+                                             :client-port repl-client-port)
                             (apply #'run-main (list* :user-arguments user-args
                                                      :godot-arguments godot-args
                                                      (append args pozzo-args))))
