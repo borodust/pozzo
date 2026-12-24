@@ -19,7 +19,7 @@
    (action-queue :initform (muth:make-guarded-reference (list)))
    (string-name-cache :initform (make-hash-table :test 'eq))
    (opaque-script-language-object :initform (cffi:null-pointer))
-   (refcounted-tag :initform (cffi:null-pointer))))
+   (refcounted-name :initform (cffi:null-pointer))))
 
 
 (defvar *pozzo* (make-instance 'pozzo))
@@ -79,15 +79,13 @@
                extension-registry
                module-registry
                opaque-script-instance-info
-               refcounted-tag)
+               refcounted-name)
       *pozzo*
     (when this-godot-instance
       (error "Godot instance already acquired"))
     (setf this-godot-instance godot-instance
-          opaque-script-instance-info (make-script-instance-info))
-
-    (with-godot-string-name (refcounted-name "RefCounted")
-      (setf refcounted-tag (%gdext:classdb-get-class-tag refcounted-name)))
+          opaque-script-instance-info (make-script-instance-info)
+          refcounted-name (lisp-to-godot-string-name "RefCounted"))
 
     (c-with ((result %godot:bool))
       (with-foreign-signals-masked ()
@@ -273,20 +271,21 @@
 
 
 (defprotocallback (create-extension-class-instance
-                   %gdext:class-create-instance-2)
+                   %gdext:class-create-instance-3)
     (class-info notify-postinitialize-p)
   (shout-errors
     (let ((class (%find-extension-class-by-metadata-id (cffi:pointer-address class-info))))
       (c-val ((class-info (:struct pozzo-class-info)))
-        (let* ((obj-ptr (%gdext:classdb-construct-object2 (class-info :parent-name &)))
-               (wrapper-ptr (make-pozzo-wrapper obj-ptr (funcall (%constructor-name-of class)))))
-          (%gdext:object-set-instance obj-ptr (class-info :class-name &) wrapper-ptr)
-          (when (find-pmethod class 'initialize)
-            (funcall-pmethod `(,(%name-of class) initialize) wrapper-ptr (cffi:null-pointer)))
-          (when notify-postinitialize-p
-            (%godot:object+notification obj-ptr 0 0))
-
-          obj-ptr)))))
+        (let ((obj-ptr (%gdext:classdb-construct-object3 (class-info :parent-name &))))
+          (if (cffi:null-pointer-p obj-ptr)
+              (cffi:null-pointer)
+              (let ((wrapper-ptr (make-pozzo-wrapper obj-ptr (funcall (%constructor-name-of class)))))
+                (%gdext:object-set-instance obj-ptr (class-info :class-name &) wrapper-ptr)
+                (when (find-pmethod class 'initialize)
+                  (funcall-pmethod `(,(%name-of class) initialize) wrapper-ptr (cffi:null-pointer)))
+                (when notify-postinitialize-p
+                  (%godot:object+notification obj-ptr 0 0))
+                obj-ptr)))))))
 
 
 (defprotocallback (free-extension-class-instance
@@ -329,7 +328,7 @@
   (let ((extension (get-extension extension-name)))
     (shout "Extension ~S: ~A" (%name-of extension) init-level)
     (do-extension-classes (extension-class extension :level init-level)
-      (c-with ((creation-info %gdext:class-creation-info-5))
+      (c-with ((creation-info %gdext:class-creation-info-6))
         (let ((class-info (make-pozzo-class-info (%name-of extension-class)
                                                  (%parent-name-of extension-class))))
           (setf (creation-info :is-virtual) 0
@@ -360,7 +359,7 @@
               ;; ignore sap->integer conversion warning
               ;; irrelevant, because it doesn't affect global performance
               (%register-extension-class-metadata (cffi:pointer-address (class-info &)) extension-class))
-            (%gdext:classdb-register-extension-class5 class-library-ptr
+            (%gdext:classdb-register-extension-class6 class-library-ptr
                                                       (class-info :class-name &)
                                                       (class-info :parent-name &)
                                                       (creation-info &)))))

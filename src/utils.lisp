@@ -252,6 +252,13 @@
       (release-godot-string (godot-string &)))))
 
 
+(declaim (inline lisp-to-godot-string-name))
+(defun lisp-to-godot-string-name (string)
+  (let ((ptr (memalloc '%godot:string-name)))
+    (initialize-godot-string-name ptr string)
+    ptr))
+
+
 (defun initialize-godot-property (prop name variant-type
                                   &key class hint-kind hint usage)
   (c-val ((prop %gdext:property-info))
@@ -407,9 +414,9 @@
 
 (declaim (inline refcountedp))
 (defun refcountedp (object-ptr)
-  (not (cffi:null-pointer-p
-        (%gdext:object-cast-to object-ptr
-                               (slot-value *pozzo* 'refcounted-tag)))))
+  (c-with ((result %godot:bool))
+    (%godot:object+is-class object-ptr (result &) (slot-value *pozzo* 'refcounted-name))
+    result))
 
 
 (declaim (inline destruct))
