@@ -396,7 +396,7 @@
 
 
 (declaim (inline construct))
-(defun construct (class-name &optional (wrap-refcounted t))
+(defun construct (class-name)
   (unless (class-instantiable-p class-name)
     (error "Cannot construct instances of non-instantiable classes such as ~A" class-name))
   (with-godot-string-name (class-string-name (the string (get-class-bind-name class-name)))
@@ -404,12 +404,7 @@
       (when (cffi:null-pointer-p obj-ptr)
         (error "Failed to construct an object of class ~A" class-name))
       (%godot:object+notification obj-ptr %godot:+object+notification-postinitialize+ 0)
-      (if (and wrap-refcounted
-               (class-refcounted-p class-name))
-          (c-with ((res %godot:bool))
-            (%godot:ref-counted+init-ref obj-ptr (res &))
-            (values obj-ptr res))
-          (values obj-ptr nil)))))
+      obj-ptr)))
 
 
 (declaim (inline refcountedp))
