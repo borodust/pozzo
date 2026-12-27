@@ -301,7 +301,7 @@
                  (float-features:with-float-traps-masked t
                    (let* ((libgodot-desc (or (uiop:getenv "POZZO_LIBGODOT") 'godot))
                           (libgodot (cffi:load-foreign-library libgodot-desc))
-                          (*exit-code* 0)
+                          (*exit-code* 1)
                           (repl-client-port (getf pozzo-args :repl-client-port
                                                   (or (when-let (port
                                                                  (uiop:getenv "POZZO_REPL_CLIENT_PORT"))
