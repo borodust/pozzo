@@ -266,9 +266,9 @@
              (:slynk (slynk:stop-server ,port))))))))
 
 
-(defun parse-command-line-arguments ()
+(defun parse-command-line-arguments (command-line-arguments)
   (loop with arg-target = :user
-        for arg in (uiop:command-line-arguments)
+        for arg in command-line-arguments
         if (a:starts-with #\+ arg)
           do (a:eswitch (arg :test #'string=)
                ("+user" (setf arg-target :user))
@@ -285,13 +285,14 @@
 
 (defun enter (&rest args
               &key path editor main (blocking nil) dump-api headless on-exit executable
+                (command-line-arguments (uiop:command-line-arguments))
               &allow-other-keys)
   (declare (ignore path editor main dump-api headless executable))
   (when (enteredp *pozzo*)
     (error "Pozzo has entered. Restart the image"))
   (notice-enter *pozzo*)
   (multiple-value-bind (pozzo-args godot-args user-args)
-      (parse-command-line-arguments)
+      (parse-command-line-arguments command-line-arguments)
     (let ((pozzo-args (unix-opts:get-opts pozzo-args *pozzo-command-line-opts*)))
       (a:when-let ((system (getf pozzo-args :system)))
         (asdf:load-system system :verbose t))
