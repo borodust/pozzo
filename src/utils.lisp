@@ -400,7 +400,7 @@
   (unless (class-instantiable-p class-name)
     (error "Cannot construct instances of non-instantiable classes such as ~A" class-name))
   (with-godot-string-name (class-string-name (the string (get-class-bind-name class-name)))
-    (let ((obj-ptr (%gdext:classdb-construct-object2 class-string-name)))
+    (let ((obj-ptr (%gdext:classdb-construct-object3 class-string-name)))
       (when (cffi:null-pointer-p obj-ptr)
         (error "Failed to construct an object of class ~A" class-name))
       (%godot:object+notification obj-ptr %godot:+object+notification-postinitialize+ 0)
